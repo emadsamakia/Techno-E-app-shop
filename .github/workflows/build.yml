@@ -24,6 +24,11 @@ jobs:
           flutter-version: '3.27.4'
           channel: 'stable'
 
+      - name: Fix Flutter 3.27 compatibility
+        run: |
+          find lib -name "*.dart" -exec sed -i 's/initialValue:/value:/g' {} +
+          find lib -name "*.dart" -exec sed -i 's/activeThumbColor:/activeColor:/g' {} +
+
       - name: Generate Android v2 platform files
         run: |
           cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
