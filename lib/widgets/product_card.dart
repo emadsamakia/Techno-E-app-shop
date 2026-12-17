@@ -1,103 +1,192 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/store_models.dart';
 import '../providers/store_provider.dart';
 
-class ProductCard extends StatelessWidget {
+class ProductCard extends StatefulWidget {
   final ProductModel product;
-  final bool showCountdown;
 
-  const ProductCard({
-    super.key,
-    required this.product,
-    this.showCountdown = false,
-  });
+  const ProductCard({super.key, required this.product});
 
-  String _formatCountdown(int offerEndsAt) {
-    final diff = offerEndsAt - DateTime.now().millisecondsSinceEpoch;
-    if (diff <= 0) return 'انتهى العرض';
-    final d = diff ~/ (1000 * 60 * 60 * 24);
-    final h = (diff ~/ (1000 * 60 * 60)) % 24;
-    final m = (diff ~/ (1000 * 60)) % 60;
-    final s = (diff ~/ 1000) % 60;
-    final hh = h.toString().padLeft(2, '0');
-    final mm = m.toString().padLeft(2, '0');
-    final ss = s.toString().padLeft(2, '0');
-    return '${d > 0 ? '$dي ' : ''}$hh:$mm:$ss';
-  }
+  @override
+  State<ProductCard> createState() => _ProductCardState();
+}
 
-  Widget _buildImage(String imageStr, {double? height}) {
-    if (imageStr.isEmpty) {
-      return Icon(
-        Icons.bolt_rounded,
-        size: 48,
-        color: Colors.green.shade500,
-      );
-    }
-    if (imageStr.startsWith('data:image')) {
-      try {
-        final base64Part = imageStr.split(',').last;
-        final bytes = base64Decode(base64Part);
-        return Image.memory(
-          bytes,
-          height: height,
-          width: double.infinity,
-          fit: BoxFit.contain,
-        );
-      } catch (_) {
-        return Icon(Icons.broken_image_outlined, size: 42, color: Colors.grey.shade500);
-      }
-    }
-    return Image.network(
-      imageStr,
-      height: height,
-      width: double.infinity,
-      fit: BoxFit.contain,
-      errorBuilder: (_, __, ___) =>
-          Icon(Icons.bolt_rounded, size: 48, color: Colors.green.shade500),
+class _ProductCardState extends State<ProductCard> with SingleTickerProviderStateMixin {
+  bool _justAdded = false;
+  Timer? _resetTimer;
+  late final AnimationController _animCtrl;
+  late final Animation<double> _scaleAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _animCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
     );
+    _scaleAnim = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.92), weight: 40),
+      TweenSequenceItem(tween: Tween(begin: 0.92, end: 1.06), weight: 40),
+      TweenSequenceItem(tween: Tween(begin: 1.06, end: 1.0), weight: 20),
+    ]).animate(CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut));
   }
 
-  void _openLightbox(BuildContext context) {
-    if (product.image.isEmpty) return;
-    showDialog(
+  @override
+  void dispose() {
+    _resetTimer?.cancel();
+    _animCtrl.dispose();
+    super.dispose();
+  }
+
+  void _handleAddToCart(StoreProvider store) {
+    final p = widget.product;
+    if (!p.inStock) return;
+
+    store.addToCart(
+      id: p.id,
+      name: p.name,
+      brand: p.brand,
+      priceSYP: p.priceSYP,
+    );
+    HapticFeedback.lightImpact();
+    _animCtrl.forward(from: 0);
+
+    setState(() => _justAdded = true);
+    _resetTimer?.cancel();
+    _resetTimer = Timer(const Duration(milliseconds: 1400), () {
+      if (mounted) setState(() => _justAdded = false);
+    });
+  }
+
+  void _showProductDetails(BuildContext context, StoreProvider store) {
+    final p = widget.product;
+    final isDark = store.isDarkTheme;
+    final borderColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+    final accentGreen = isDark ? const Color(0xFF22C55E) : const Color(0xFF16A34A);
+
+    showModalBottomSheet(
       context: context,
-      builder: (_) => Dialog(
-        backgroundColor: const Color(0xFF0A0E17),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+        child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (p.image.isNotEmpty)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Container(
+                    height: 200,
+                    width: double.infinity,
+                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                    child: _buildImage(p.image, fit: BoxFit.contain),
+                  ),
+                ),
+              const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      product.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: borderColor),
                     ),
+                    child: Text(p.category, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white70, size: 20),
-                    onPressed: () => Navigator.pop(context),
-                  ),
+                  if (p.brand.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(p.brand, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.amber)),
+                    ),
+                  ],
                 ],
               ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 380),
-                  child: _buildImage(product.image),
+              const SizedBox(height: 10),
+              Text(p.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Text(
+                p.description.isNotEmpty ? p.description : 'قطعة أصلية مفحوصة ومكفولة في مركز Techno E.',
+                style: const TextStyle(fontSize: 12.5, color: Colors.grey, height: 1.45),
+              ),
+              const SizedBox(height: 12),
+              if (p.voltage.isNotEmpty || p.power.isNotEmpty || p.warranty.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Column(
+                    children: [
+                      if (p.voltage.isNotEmpty) _specRow('الجهد:', p.voltage),
+                      if (p.power.isNotEmpty) _specRow('الاستطاعة:', p.power),
+                      if (p.warranty.isNotEmpty) _specRow('الكفالة:', p.warranty, valueColor: accentGreen),
+                    ],
+                  ),
                 ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (p.isOfferActive && p.oldPriceSYP != null && p.oldPriceSYP! > p.priceSYP)
+                        Text(
+                          store.formatSYP(p.oldPriceSYP!),
+                          style: const TextStyle(fontSize: 11.5, decoration: TextDecoration.lineThrough, color: Colors.grey),
+                        ),
+                      Text(
+                        store.formatSYP(p.priceSYP),
+                        style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: accentGreen),
+                      ),
+                    ],
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: p.inStock
+                        ? () {
+                            _handleAddToCart(store);
+                            Navigator.pop(ctx);
+                          }
+                        : null,
+                    icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
+                    label: Text(p.inStock ? 'إضافة إلى السلة' : 'غير متوفر', style: const TextStyle(fontWeight: FontWeight.w900)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF22C55E),
+                      foregroundColor: const Color(0xFF0F172A),
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -106,368 +195,196 @@ class ProductCard extends StatelessWidget {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final store = context.watch<StoreProvider>();
-    final isFav = store.wishlist.contains(product.id);
-    final isOfferActive = product.isOfferActive;
-    final hasDiscount = isOfferActive &&
-        product.oldPriceSYP != null &&
-        product.oldPriceSYP! > product.priceSYP;
-    final pct = hasDiscount
-        ? (((product.oldPriceSYP! - product.priceSYP) / product.oldPriceSYP!) * 100)
-            .round()
-        : 0;
-
-    final theme = Theme.of(context);
-    final isDark = store.isDarkTheme;
-    final subCardColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
-    final borderColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
-    final accentGreen = isDark ? const Color(0xFF22C55E) : const Color(0xFF16A34A);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: borderColor),
-      ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _specRow(String label, String value, {Color? valueColor}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Top row: category, brand, discount, wishlist
-          Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: subCardColor,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: borderColor),
-                      ),
-                      child: Text(
-                        product.category,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade700,
-                        ),
-                      ),
-                    ),
-                    if (product.brand.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.amber.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          product.brand,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.amber,
-                          ),
-                        ),
-                      ),
-                    if (hasDiscount)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.red.shade600,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          'خصم $pct%',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              InkWell(
-                onTap: () => store.toggleWishlist(product.id),
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: subCardColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isFav ? Colors.red.withValues(alpha: 0.5) : borderColor,
-                    ),
-                  ),
-                  child: Icon(
-                    isFav ? Icons.favorite : Icons.favorite_border,
-                    size: 16,
-                    color: isFav ? Colors.red : Colors.grey,
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          // Offer countdown banner
-          if (showCountdown && isOfferActive && product.offerEndsAt != null) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.amber.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.amber.withValues(alpha: 0.35)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.access_time, size: 14, color: Colors.amber),
-                      SizedBox(width: 4),
-                      Text(
-                        'ينتهي العرض خلال:',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.amber,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(
-                      _formatCountdown(product.offerEndsAt!),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.amber,
-                        fontFamily: 'monospace',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 10),
-
-          // Image box
-          GestureDetector(
-            onTap: () => _openLightbox(context),
-            child: Container(
-              height: 150,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: const Color(0xFF0A0E17),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Colors.white10),
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: _buildImage(product.image),
-                  ),
-                  if (product.image.isNotEmpty)
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: Colors.black54,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(Icons.zoom_in, color: Colors.white, size: 16),
-                      ),
-                    ),
-                  Positioned(
-                    bottom: 6,
-                    left: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.black87,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Text(
-                        'TECHNO E',
-                        style: TextStyle(
-                          fontSize: 8,
-                          color: Colors.white54,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 10),
-          Text(
-            product.name,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            product.description.isNotEmpty
-                ? product.description
-                : 'قطعة أصلية مفحوصة ومكفولة في مركز Techno E.',
-            style: TextStyle(
-              fontSize: 11,
-              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              if (product.voltage.isNotEmpty)
-                _specChip('⚡ ${product.voltage}', subCardColor, borderColor),
-              if (product.power.isNotEmpty)
-                _specChip('📊 ${product.power}', subCardColor, borderColor),
-              if (product.warranty.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: accentGreen.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '🛡️ ${product.warranty}',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: accentGreen,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-
-          const SizedBox(height: 10),
-          Divider(color: borderColor, height: 1),
-          const SizedBox(height: 10),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (hasDiscount)
-                    Text(
-                      store.formatSYP(product.oldPriceSYP!),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        decoration: TextDecoration.lineThrough,
-                        color: Colors.grey,
-                      ),
-                    ),
-                  Text(
-                    store.formatSYP(product.priceSYP),
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: accentGreen,
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                product.inStock ? '● متوفر' : '● غير متوفر',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: product.inStock ? accentGreen : Colors.red,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: product.inStock
-                ? ElevatedButton.icon(
-                    onPressed: () {
-                      store.addToCart(
-                        id: product.id,
-                        name: product.name,
-                        brand: product.brand,
-                        priceSYP: product.priceSYP,
-                      );
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('تمت إضافة "${product.name}" إلى السلة'),
-                          duration: const Duration(seconds: 2),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.add_shopping_cart, size: 16),
-                    label: const Text(
-                      'إضافة إلى السلة',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF22C55E),
-                      foregroundColor: const Color(0xFF0F172A),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  )
-                : OutlinedButton(
-                    onPressed: null,
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      'غير متوفر حالياً',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                    ),
-                  ),
-          ),
+          Text(label, style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+          Text(value, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: valueColor)),
         ],
       ),
     );
   }
 
-  Widget _specChip(String text, Color bg, Color border) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: border),
+  Widget _buildImage(String src, {BoxFit fit = BoxFit.cover}) {
+    if (src.startsWith('data:image')) {
+      return Image.memory(
+        base64Decode(src.split(',').last),
+        fit: fit,
+        errorBuilder: (_, __, ___) => const Icon(Icons.bolt_rounded, size: 40, color: Color(0xFF22C55E)),
+      );
+    }
+    return Image.network(
+      src,
+      fit: fit,
+      errorBuilder: (_, __, ___) => const Icon(Icons.bolt_rounded, size: 40, color: Color(0xFF22C55E)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<StoreProvider>();
+    final p = widget.product;
+    final isDark = store.isDarkTheme;
+    final borderColor = p.isOfferActive
+        ? Colors.amber.withValues(alpha: 0.55)
+        : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0));
+    final accentGreen = isDark ? const Color(0xFF22C55E) : const Color(0xFF16A34A);
+    final isFav = store.wishlist.contains(p.id);
+
+    return InkWell(
+      onTap: () => _showProductDetails(context, store),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: borderColor),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Top badges + Favorite button
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    p.category,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Colors.grey),
+                  ),
+                ),
+                InkWell(
+                  onTap: () => store.toggleWishlist(p.id),
+                  child: Icon(
+                    isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    size: 18,
+                    color: isFav ? Colors.redAccent : Colors.grey,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+
+            // Product Image
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: double.infinity,
+                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (p.image.isNotEmpty)
+                        _buildImage(p.image, fit: BoxFit.contain)
+                      else
+                        const Icon(Icons.bolt_rounded, size: 38, color: Color(0xFF22C55E)),
+                      if (p.brand.isNotEmpty)
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.amber.withValues(alpha: 0.9),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              p.brand,
+                              style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                            ),
+                          ),
+                        ),
+                      if (p.isOfferActive)
+                        Positioned(
+                          bottom: 6,
+                          right: 6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.redAccent,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'عرض خاص',
+                              style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // Name & Price
+            Text(
+              p.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, height: 1.25),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    store.formatSYP(p.priceSYP),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: accentGreen),
+                  ),
+                ),
+                Text(
+                  p.inStock ? 'متوفر' : 'نفذ',
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold,
+                    color: p.inStock ? accentGreen : Colors.redAccent,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Animated Add to Cart Button (Always Visible)
+            ScaleTransition(
+              scale: _scaleAnim,
+              child: SizedBox(
+                width: double.infinity,
+                height: 36,
+                child: ElevatedButton.icon(
+                  onPressed: p.inStock ? () => _handleAddToCart(store) : null,
+                  icon: Icon(
+                    _justAdded ? Icons.check_circle_rounded : Icons.add_shopping_cart_rounded,
+                    size: 15,
+                  ),
+                  label: Text(
+                    !p.inStock
+                        ? 'غير متوفر'
+                        : (_justAdded ? 'تمت الإضافة ✓' : 'إضافة إلى السلة'),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _justAdded ? const Color(0xFF16A34A) : const Color(0xFF22C55E),
+                    foregroundColor: _justAdded ? Colors.white : const Color(0xFF0F172A),
+                    disabledBackgroundColor: Colors.grey.withValues(alpha: 0.25),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: _justAdded ? 0 : 1,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-      child: Text(text, style: const TextStyle(fontSize: 10)),
     );
   }
 }
