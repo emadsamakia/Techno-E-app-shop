@@ -129,7 +129,6 @@ class StoreProvider extends ChangeNotifier {
   }
 
   void _checkAndNotifyNewItems(List<ProductModel> fetchedProducts) {
-    // في أول تشغيل للمستخدم نحفظ القائمة الحالية بدون إزعاجه بإشعارات قديمة
     if (_knownProductIds.isEmpty) {
       _knownProductIds = fetchedProducts.map((e) => e.id).toList();
       _knownOfferIds = fetchedProducts
@@ -175,7 +174,7 @@ class StoreProvider extends ChangeNotifier {
           }
           if (data['products'] is List) {
             final fetchedProducts = (data['products'] as List)
-                .whereType>()
+                .whereType<Map<String, dynamic>>()
                 .map((e) => ProductModel.fromJson(e))
                 .toList();
             _checkAndNotifyNewItems(fetchedProducts);
@@ -184,7 +183,7 @@ class StoreProvider extends ChangeNotifier {
           }
           if (data['deliveryZones'] is List) {
             deliveryZones = (data['deliveryZones'] as List)
-                .whereType>()
+                .whereType<Map<String, dynamic>>()
                 .map((e) => DeliveryZone.fromJson(e))
                 .toList();
           }
@@ -193,7 +192,7 @@ class StoreProvider extends ChangeNotifier {
           }
           if (data['ps4Items'] is List) {
             ps4Items = (data['ps4Items'] as List)
-                .whereType>()
+                .whereType<Map<String, dynamic>>()
                 .map((e) => Ps4ItemModel.fromJson(e))
                 .toList();
           }
