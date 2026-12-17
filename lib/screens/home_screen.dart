@@ -10,11 +10,13 @@ import '../widgets/product_card.dart';
 class HomeScreen extends StatefulWidget {
   final VoidCallback onOpenSearch;
   final VoidCallback onOpenCart;
+  final bool showPs4;
 
   const HomeScreen({
     super.key,
     required this.onOpenSearch,
     required this.onOpenCart,
+    this.showPs4 = false,
   });
 
   @override
