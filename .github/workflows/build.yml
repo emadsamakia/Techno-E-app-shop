@@ -27,7 +27,7 @@ jobs:
       - name: Generate Android v2 platform files
         run: |
           cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
-          flutter create --platforms=android --org com.technoe .
+          flutter create --platforms=android --org com.technoe --project-name techno_e_servis .
           cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
 
       - name: Install dependencies
