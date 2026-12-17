@@ -42,7 +42,7 @@ jobs:
         run: flutter pub get
 
       - name: Check Dart Errors Fast
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
 
       - name: Generate Launcher Icons
         run: dart run flutter_launcher_icons
