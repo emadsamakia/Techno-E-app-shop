@@ -3,20 +3,21 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../models/store_models.dart';
 import '../providers/store_provider.dart';
 import '../widgets/product_card.dart';
 
 class HomeScreen extends StatefulWidget {
-  final VoidCallback onOpenSearch;
-  final VoidCallback onOpenCart;
+  final VoidCallback? onOpenSearch;
+  final VoidCallback? onOpenCart;
   final bool showPs4;
+  final VoidCallback? onTogglePs4;
 
   const HomeScreen({
     super.key,
-    required this.onOpenSearch,
-    required this.onOpenCart,
+    this.onOpenSearch,
+    this.onOpenCart,
     this.showPs4 = false,
+    this.onTogglePs4,
   });
 
   @override
