@@ -30,6 +30,8 @@ jobs:
           flutter create --platforms=android --org com.technoe --project-name techno_e_servis .
           cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
           sed -i 's/id "org.jetbrains.kotlin.android" version "[^"]*"/id "org.jetbrains.kotlin.android" version "2.1.0"/g' android/settings.gradle
+          sed -i 's/id "com.android.application" version "[^"]*"/id "com.android.application" version "8.1.0"/g' android/settings.gradle
+          sed -i 's/gradle-[0-9.]*-all.zip/gradle-8.3-all.zip/g' android/gradle/wrapper/gradle-wrapper.properties
 
       - name: Install dependencies
         run: flutter pub get
