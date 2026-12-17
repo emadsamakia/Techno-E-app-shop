@@ -93,7 +93,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   TextField(controller: brandCtrl, decoration: const InputDecoration(labelText: 'الشركة / الماركة *', isDense: true)),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
-                    initialValue: store.categories.contains(category) ? category : store.categories.first,
+                    value: store.categories.contains(category) ? category : store.categories.first,
                     isDense: true,
                     decoration: const InputDecoration(labelText: 'الصنف *'),
                     items: store.categories.map((c) => DropdownMenuItem(value: c, child: Text(c, style: const TextStyle(fontSize: 12)))).toList(),
@@ -105,7 +105,7 @@ class _AdminScreenState extends State<AdminScreen> {
                         child: TextField(
                           controller: usdCtrl,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'السعر ($)', isDense: true),
+                          decoration: const InputDecoration(labelText: 'السعر (\$)', isDense: true),
                           onChanged: (val) {
                             final usd = double.tryParse(val);
                             if (usd != null && store.usdRate > 0) {
@@ -267,7 +267,7 @@ class _AdminScreenState extends State<AdminScreen> {
               children: [
                 TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'اسم اللعبة أو الخدمة *', isDense: true)),
                 DropdownButtonFormField<String>(
-                  initialValue: sub,
+                  value: sub,
                   isDense: true,
                   decoration: const InputDecoration(labelText: 'القسم الفرعي'),
                   items: store.ps4SubCategories.map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 12)))).toList(),
@@ -279,7 +279,7 @@ class _AdminScreenState extends State<AdminScreen> {
                       child: TextField(
                         controller: usdCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'السعر ($)', isDense: true),
+                        decoration: const InputDecoration(labelText: 'السعر (\$)', isDense: true),
                         onChanged: (val) {
                           final usd = double.tryParse(val);
                           if (usd != null && store.usdRate > 0) {
