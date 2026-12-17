@@ -108,7 +108,7 @@ class _CartScreenState extends State<CartScreen> {
     buffer.writeln('📦 *القطع المطلوبة:*');
     for (int i = 0; i < store.cart.length; i++) {
       final item = store.cart[i];
-      buffer.writeln('${i + 1}.${item.name} (${item.qty}x) =${store.formatSYP(item.priceSYP * item.qty)}');
+      buffer.writeln('${i + 1}. ${item.name} (${item.qty}x) = ${store.formatSYP(item.priceSYP * item.qty)}');
     }
     buffer.writeln('━━━━━━━━━━━━━━━━━━━');
     buffer.writeln('💰 *المجموع النهائي:* *${store.formatSYP(grand)}*');
@@ -220,7 +220,7 @@ class _CartScreenState extends State<CartScreen> {
                         Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
                         const SizedBox(height: 3),
                         Text(
-                          '${store.formatSYP(item.priceSYP)} × ${item.qty} =${store.formatSYP(item.priceSYP * item.qty)}',
+                          '${store.formatSYP(item.priceSYP)} × ${item.qty} = ${store.formatSYP(item.priceSYP * item.qty)}',
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentGreen),
                         ),
                       ],
@@ -281,3 +281,290 @@ class _CartScreenState extends State<CartScreen> {
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: subCardColor,
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                items: [
+                  const DropdownMenuItem<double>(
+                    value: 0,
+                    child: Text('استلام مباشر من مركز المزة (مجاناً)', style: TextStyle(fontSize: 12)),
+                  ),
+                  ...store.deliveryZones.map((z) => DropdownMenuItem<double>(
+                        value: z.fee,
+                        child: Text('${z.name} (+ ${store.formatSYP(z.fee)})', style: const TextStyle(fontSize: 12)),
+                      )),
+                ],
+                onChanged: (v) {
+                  setState(() {
+                    _deliveryFee = v ?? 0;
+                    if (_deliveryFee == 0) {
+                      _deliveryLabel = 'استلام مباشر من مركز المزة (مجاناً)';
+                    } else {
+                      final zone = store.deliveryZones.firstWhere(
+                        (z) => z.fee == _deliveryFee,
+                        orElse: () => DeliveryZone(id: '', name: 'توصيل', fee: _deliveryFee),
+                      );
+                      _deliveryLabel = '${zone.name} (+ ${store.formatSYP(zone.fee)})';
+                    }
+                  });
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _nameCtrl,
+                decoration: InputDecoration(
+                  labelText: 'الاسم الكامل للزبون *',
+                  filled: true,
+                  fillColor: subCardColor,
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _phoneCtrl,
+                keyboardType: TextInputType.phone,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(
+                  labelText: 'رقم الموبايل (واتساب / اتصال) *',
+                  hintText: '09xxxxxxxx',
+                  filled: true,
+                  fillColor: subCardColor,
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _addressCtrl,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: 'العنوان التفصيلي للتوصيل',
+                  filled: true,
+                  fillColor: subCardColor,
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        // Payment Methods
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF22C55E), size: 18),
+                  SizedBox(width: 6),
+                  Text('طريقة الدفع', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _paymentMethod = 'cod'),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: _paymentMethod == 'cod' ? const Color(0xFF22C55E).withValues(alpha: 0.12) : subCardColor,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: _paymentMethod == 'cod' ? const Color(0xFF22C55E) : borderColor),
+                        ),
+                        child: const Column(
+                          children: [
+                            Icon(Icons.payments_outlined, color: Color(0xFF22C55E)),
+                            SizedBox(height: 4),
+                            Text('الدفع عند الاستلام', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                            Text('نقداً بالليرة السورية', style: TextStyle(fontSize: 9.5, color: Colors.grey)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _paymentMethod = 'shamcash'),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: _paymentMethod == 'shamcash' ? Colors.amber.withValues(alpha: 0.12) : subCardColor,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: _paymentMethod == 'shamcash' ? Colors.amber : borderColor),
+                        ),
+                        child: const Column(
+                          children: [
+                            Icon(Icons.phone_android_rounded, color: Colors.amber),
+                            SizedBox(height: 4),
+                            Text('عبر شام كاش', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                            Text('تحويل إلكتروني فوري', style: TextStyle(fontSize: 9.5, color: Colors.grey)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_paymentMethod == 'shamcash') ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'بيانات التحويل عبر شام كاش (Sham Cash):',
+                        style: TextStyle(color: Colors.amber, fontWeight: FontWeight.w900, fontSize: 11.5),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).cardColor,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('رقم حساب / محفظة المركز:', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                                Text(
+                                  store.shamCashAccount,
+                                  textDirection: TextDirection.ltr,
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, fontFamily: 'monospace'),
+                                ),
+                              ],
+                            ),
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                Clipboard.setData(ClipboardData(text: store.shamCashAccount));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('تم نسخ رقم حساب شام كاش بنجاح')),
+                                );
+                              },
+                              icon: const Icon(Icons.copy, size: 14),
+                              label: const Text('نسخ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.amber,
+                                foregroundColor: const Color(0xFF0F172A),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _txIdCtrl,
+                        decoration: InputDecoration(
+                          hintText: 'رقم عملية التحويل (Transaction ID) إن وجد...',
+                          filled: true,
+                          fillColor: Theme.of(context).cardColor,
+                          isDense: true,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          ElevatedButton.icon(
+                            onPressed: _pickReceipt,
+                            icon: const Icon(Icons.receipt_long, size: 15, color: Colors.amber),
+                            label: const Text('إرفاق صورة الإشعار', style: TextStyle(fontSize: 11)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF1E293B),
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                          if (_shamReceiptAttached) ...[
+                            const SizedBox(width: 8),
+                            const Text('تم التجهيز ✓', style: TextStyle(color: Color(0xFF22C55E), fontSize: 11, fontWeight: FontWeight.bold)),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        // Summary & Submit
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('مجموع القطع:', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  Text(store.formatSYP(sub), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('أجرة التوصيل:', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  Text(_deliveryFee == 0 ? 'مجاناً' : store.formatSYP(_deliveryFee), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                ],
+              ),
+              const Divider(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('التكلفة الإجمالية النهائية:', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                  Text(store.formatSYP(grand), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: accentGreen)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () => _submitOrder(store),
+                  icon: const Icon(Icons.send_rounded, size: 18),
+                  label: const Text('تأكيد وإرسال الطلب الآن (واتساب)', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF22C55E),
+                    foregroundColor: const Color(0xFF0F172A),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
