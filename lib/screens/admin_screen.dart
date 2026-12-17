@@ -16,11 +16,15 @@ class AdminScreen extends StatefulWidget {
 }
 
 class _AdminScreenState extends State<AdminScreen> {
+  final _userCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
+  bool _isAuthenticated = false;
+  bool _obscurePass = true;
+
   final _usdCtrl = TextEditingController();
   final _fbUrlCtrl = TextEditingController();
   final _shamCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
-  final _newPinCtrl = TextEditingController();
   final _newCatCtrl = TextEditingController();
   final _newZoneNameCtrl = TextEditingController();
   final _newZoneFeeCtrl = TextEditingController();
@@ -38,16 +42,33 @@ class _AdminScreenState extends State<AdminScreen> {
 
   @override
   void dispose() {
+    _userCtrl.dispose();
+    _passCtrl.dispose();
     _usdCtrl.dispose();
     _fbUrlCtrl.dispose();
     _shamCtrl.dispose();
     _phoneCtrl.dispose();
-    _newPinCtrl.dispose();
     _newCatCtrl.dispose();
     _newZoneNameCtrl.dispose();
     _newZoneFeeCtrl.dispose();
     _newPs4SubCtrl.dispose();
     super.dispose();
+  }
+
+  void _attemptLogin() {
+    final user = _userCtrl.text.trim();
+    final pass = _passCtrl.text.trim();
+
+    if (user.toLowerCase() == 'emadsam' && pass == '808080') {
+      setState(() => _isAuthenticated = true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('اسم المستخدم أو كلمة المرور غير صحيحة'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
   }
 
   Future<String> _pickImageBase64(ImageSource source) async {
@@ -343,12 +364,108 @@ class _AdminScreenState extends State<AdminScreen> {
     );
   }
 
+  Widget _buildLoginView(BuildContext context, bool isDark, Color subCardColor) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFF22C55E).withValues(alpha: 0.45)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF22C55E).withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.admin_panel_settings_rounded, size: 32, color: Color(0xFF22C55E)),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'تسجيل دخول الإدارة',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'أدخل اسم المستخدم وكلمة المرور للمتابعة',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              const SizedBox(height: 18),
+              TextField(
+                controller: _userCtrl,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(
+                  labelText: 'Username',
+                  hintText: 'EmadSam',
+                  prefixIcon: const Icon(Icons.person_outline_rounded),
+                  filled: true,
+                  fillColor: subCardColor,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _passCtrl,
+                obscureText: _obscurePass,
+                textDirection: TextDirection.ltr,
+                onSubmitted: (_) => _attemptLogin(),
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                  hintText: '••••••',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                  suffixIcon: IconButton(
+                    icon: Icon(_obscurePass ? Icons.visibility_off : Icons.visibility),
+                    onPressed: () => setState(() => _obscurePass = !_obscurePass),
+                  ),
+                  filled: true,
+                  fillColor: subCardColor,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: ElevatedButton.icon(
+                  onPressed: _attemptLogin,
+                  icon: const Icon(Icons.login_rounded, size: 18),
+                  label: const Text('دخول إلى لوحة التحكم', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF22C55E),
+                    foregroundColor: const Color(0xFF0F172A),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: widget.onLogout,
+                child: const Text('إلغاء والعودة للمتجر', style: TextStyle(color: Colors.grey)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = context.watch<StoreProvider>();
     final isDark = store.isDarkTheme;
     final borderColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
     final subCardColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
+
+    if (!_isAuthenticated) {
+      return _buildLoginView(context, isDark, subCardColor);
+    }
 
     return ListView(
       padding: const EdgeInsets.all(14),
@@ -380,7 +497,13 @@ class _AdminScreenState extends State<AdminScreen> {
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton(
-                    onPressed: widget.onLogout,
+                    onPressed: () {
+                      setState(() {
+                        _isAuthenticated = false;
+                        _passCtrl.clear();
+                      });
+                      widget.onLogout();
+                    },
                     style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade600, foregroundColor: Colors.white),
                     child: const Text('قفل الإدارة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                   ),
@@ -424,15 +547,26 @@ class _AdminScreenState extends State<AdminScreen> {
                     onPressed: () async {
                       final rate = double.tryParse(_usdCtrl.text.trim());
                       if (rate == null || rate <= 0) return;
-                      final cnt = await store.updateGlobalUsdRate(rate);
-                      if (mounted) {
+                      store.usdRate = rate;
+                      for (final p in store.products) {
+                        if (p.priceUSD != null && p.priceUSD! > 0) {
+                          p.priceSYP = (p.priceUSD! * rate).roundToDouble();
+                        }
+                      }
+                      for (final item in store.ps4Items) {
+                        if (item.priceUSD != null && item.priceUSD! > 0) {
+                          item.priceSYP = (item.priceUSD! * rate).roundToDouble();
+                        }
+                      }
+                      await store.saveAndSync();
+                      if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('تم تحديث الصرف وتعديل $cnt قطعة تلقائياً')),
+                          SnackBar(content: Text('تم تحديث سعر الصرف إلى $rate وتحديث الأسعار')),
                         );
                       }
                     },
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: const Color(0xFF0F172A)),
-                    child: const Text('تحديث الأسعار', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: Colors.black),
+                    child: const Text('تحديث', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
                   ),
                 ],
               ),
@@ -442,7 +576,7 @@ class _AdminScreenState extends State<AdminScreen> {
 
         const SizedBox(height: 12),
 
-        // Firebase & ShamCash Settings
+        // Quick Store Settings
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -453,31 +587,41 @@ class _AdminScreenState extends State<AdminScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('المزامنة السحابية وحساب شام كاش', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF22C55E))),
+              const Text('إعدادات المتجر والمزامنة', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
               const SizedBox(height: 8),
-              TextField(controller: _fbUrlCtrl, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'رابط قاعدة بيانات Firebase', isDense: true)),
-              TextField(controller: _shamCtrl, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'رقم حساب شام كاش', isDense: true)),
-              TextField(controller: _phoneCtrl, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'رقم واتساب المركز', isDense: true)),
-              TextField(controller: _newPinCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'رمز PIN السري الجديد (اختياري)', isDense: true)),
+              TextField(
+                controller: _phoneCtrl,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(labelText: 'رقم واتساب المتجر', filled: true, fillColor: subCardColor, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _shamCtrl,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(labelText: 'حساب ShamCash', filled: true, fillColor: subCardColor, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _fbUrlCtrl,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(labelText: 'رابط Firebase Realtime DB', filled: true, fillColor: subCardColor, isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+              ),
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
+                child: ElevatedButton.icon(
                   onPressed: () async {
-                    if (_fbUrlCtrl.text.trim().isNotEmpty) store.firebaseDbUrl = _fbUrlCtrl.text.trim();
-                    if (_shamCtrl.text.trim().isNotEmpty) store.shamCashAccount = _shamCtrl.text.trim();
-                    if (_phoneCtrl.text.trim().length > 5) store.shopPhone = _phoneCtrl.text.trim().replaceAll('+', '');
-                    if (_newPinCtrl.text.trim().length >= 4) store.adminPin = _newPinCtrl.text.trim();
-                    _newPinCtrl.clear();
+                    store.shopPhone = _phoneCtrl.text.trim();
+                    store.shamCashAccount = _shamCtrl.text.trim();
+                    store.firebaseDbUrl = _fbUrlCtrl.text.trim();
                     await store.saveAndSync();
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('تم حفظ ومزامنة الإعدادات بنجاح')),
-                      );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ الإعدادات والمزامنة ✓')));
                     }
                   },
+                  icon: const Icon(Icons.save_rounded, size: 16),
+                  label: const Text('حفظ ومزامنة مع السحابة', style: TextStyle(fontWeight: FontWeight.w900)),
                   style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF22C55E), foregroundColor: const Color(0xFF0F172A)),
-                  child: const Text('حفظ ومزامنة الإعدادات', style: TextStyle(fontWeight: FontWeight.w900)),
                 ),
               ),
             ],
@@ -486,227 +630,61 @@ class _AdminScreenState extends State<AdminScreen> {
 
         const SizedBox(height: 12),
 
-        // PS4 Admin Manager
+        // PS4 quick add
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.blue.withValues(alpha: 0.45)),
+            border: Border.all(color: Colors.blueAccent.withValues(alpha: 0.45)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Row(
-                    children: [
-                      FaIcon(FontAwesomeIcons.playstation, color: Colors.blueAccent, size: 16),
-                      SizedBox(width: 6),
-                      Text('إدارة قسم PS4', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Colors.blueAccent)),
-                    ],
-                  ),
-                  ElevatedButton(
-                    onPressed: () => _showPs4ItemDialog(store),
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700, foregroundColor: Colors.white),
-                    child: const Text('+ إضافة عنصر PS4', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-                  ),
-                ],
+              const FaIcon(FontAwesomeIcons.playstation, color: Colors.blueAccent, size: 22),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text('إدارة ألعاب وخدمات PS4', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Colors.blueAccent)),
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _newPs4SubCtrl,
-                      decoration: InputDecoration(hintText: 'قسم فرعي جديد لـ PS4...', isDense: true, filled: true, fillColor: subCardColor),
+              ElevatedButton.icon(
+                onPressed: () => _showPs4ItemDialog(store),
+                icon: const Icon(Icons.add, size: 15),
+                label: const Text('إضافة', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent, foregroundColor: Colors.white),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 14),
+
+        // Products List
+        Text('المنتجات الحالية (${store.products.length})', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        ...store.products.map((p) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: borderColor)),
+              child: ListTile(
+                dense: true,
+                title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
+                subtitle: Text('${p.category} • ${store.formatSYP(p.priceSYP)}', style: const TextStyle(fontSize: 11, color: Color(0xFF22C55E))),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit_rounded, size: 18, color: Colors.amber),
+                      onPressed: () => _showProductDialog(store, existing: p),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  ElevatedButton(
-                    onPressed: () async {
-                      final v = _newPs4SubCtrl.text.trim();
-                      if (v.isNotEmpty && !store.ps4SubCategories.contains(v)) {
-                        store.ps4SubCategories.add(v);
-                        _newPs4SubCtrl.clear();
-                        await store.saveAndSync();
-                      }
-                    },
-                    child: const Text('إضافة', style: TextStyle(fontSize: 11)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ...store.ps4Items.map((item) => ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(item.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    subtitle: Text('${item.subCategory} • ${store.formatSYP(item.priceSYP)}', style: const TextStyle(fontSize: 10.5)),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete, color: Colors.red, size: 18),
+                    IconButton(
+                      icon: const Icon(Icons.delete_rounded, size: 18, color: Colors.redAccent),
                       onPressed: () async {
-                        store.ps4Items.removeWhere((x) => x.id == item.id);
+                        store.products.removeWhere((x) => x.id == p.id);
                         await store.saveAndSync();
                       },
                     ),
-                  )),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        // Categories Manager
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: borderColor),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('إدارة الأقسام', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _newCatCtrl,
-                      decoration: InputDecoration(hintText: 'اسم قسم جديد...', isDense: true, filled: true, fillColor: subCardColor),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  ElevatedButton(
-                    onPressed: () async {
-                      final v = _newCatCtrl.text.trim();
-                      if (v.isNotEmpty && !store.categories.contains(v)) {
-                        store.categories.add(v);
-                        _newCatCtrl.clear();
-                        await store.saveAndSync();
-                      }
-                    },
-                    child: const Text('إضافة', style: TextStyle(fontSize: 11)),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: store.categories
-                    .map((c) => Chip(
-                          label: Text(c, style: const TextStyle(fontSize: 11)),
-                          onDeleted: store.categories.length > 1
-                              ? () async {
-                                  store.categories.remove(c);
-                                  await store.saveAndSync();
-                                }
-                              : null,
-                        ))
-                    .toList(),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        // Delivery Zones Manager
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: borderColor),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('إدارة مناطق وأجور التوصيل (ل.س)', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(child: TextField(controller: _newZoneNameCtrl, decoration: const InputDecoration(hintText: 'اسم المنطقة', isDense: true))),
-                  const SizedBox(width: 6),
-                  SizedBox(width: 90, child: TextField(controller: _newZoneFeeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'الأجرة', isDense: true))),
-                  const SizedBox(width: 6),
-                  ElevatedButton(
-                    onPressed: () async {
-                      final n = _newZoneNameCtrl.text.trim();
-                      final f = double.tryParse(_newZoneFeeCtrl.text.trim());
-                      if (n.isEmpty || f == null) return;
-                      store.deliveryZones.add(DeliveryZone(id: 'z_${DateTime.now().millisecondsSinceEpoch}', name: n, fee: f));
-                      _newZoneNameCtrl.clear();
-                      _newZoneFeeCtrl.clear();
-                      await store.saveAndSync();
-                    },
-                    child: const Text('إضافة', style: TextStyle(fontSize: 11)),
-                  ),
-                ],
-              ),
-              ...store.deliveryZones.map((z) => ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(z.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    subtitle: Text(store.formatSYP(z.fee), style: const TextStyle(fontSize: 11, color: Color(0xFF22C55E))),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete, color: Colors.red, size: 18),
-                      onPressed: () async {
-                        store.deliveryZones.removeWhere((x) => x.id == z.id);
-                        await store.saveAndSync();
-                      },
-                    ),
-                  )),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        // Products Inventory List
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: borderColor),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('إدارة المنتجات (${store.products.length})', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
-              const Divider(),
-              ...store.products.map((p) => ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    subtitle: Text(
-                      '${store.formatSYP(p.priceSYP)}${p.priceUSD != null ? ' (${p.priceUSD}\$)' : ''} • ${p.inStock ? 'متوفر' : 'نفذ'}',
-                      style: TextStyle(fontSize: 10.5, color: p.inStock ? const Color(0xFF22C55E) : Colors.red),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.edit, color: Colors.cyan, size: 18),
-                          onPressed: () => _showProductDialog(store, existing: p),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete, color: Colors.red, size: 18),
-                          onPressed: () async {
-                            store.products.removeWhere((x) => x.id == p.id);
-                            await store.saveAndSync();
-                          },
-                        ),
-                      ],
-                    ),
-                  )),
-            ],
-          ),
-        ),
+            )),
       ],
     );
   }
