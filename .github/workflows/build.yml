@@ -29,6 +29,13 @@ jobs:
           find lib -name "*.dart" -exec sed -i 's/initialValue:/value:/g' {} +
           find lib -name "*.dart" -exec sed -i 's/activeThumbColor:/activeColor:/g' {} +
 
+      - name: Configure Adaptive Launcher Icon
+        run: |
+          if [ -f "assets/icon/icon.png" ]; then
+            sed -i 's/adaptive_icon_background:.*/adaptive_icon_background: "#0B1120"/g' pubspec.yaml
+            sed -i 's/adaptive_icon_foreground:.*/adaptive_icon_foreground: "assets\/icon\/icon.png"/g' pubspec.yaml
+          fi
+
       - name: Generate Android v2 platform files
         run: |
           cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
