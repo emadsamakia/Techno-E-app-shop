@@ -200,13 +200,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 8),
             SizedBox(
-              height: 250,
+              height: 315,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: activeOffers.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 10),
                 itemBuilder: (ctx, i) => SizedBox(
-                  width: 175,
+                  width: 185,
                   child: ProductCard(product: activeOffers[i]),
                 ),
               ),
@@ -236,7 +236,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 12),
 
-          // Products Grid
+          // Products Grid (fixed height so Add to Cart button is ALWAYS visible)
           if (filtered.isEmpty)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
@@ -262,7 +262,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisCount: 2,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                childAspectRatio: 0.68,
+                mainAxisExtent: 340,
               ),
               itemBuilder: (ctx, idx) => ProductCard(product: filtered[idx]),
             ),
