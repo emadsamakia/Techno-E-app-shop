@@ -96,6 +96,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  void _showPrivacyPolicyDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'سياسة الخصوصية - Techno E Servis',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+        ),
+        content: const SingleChildScrollView(
+          child: Text(
+            'نحن في مركز Techno E Servis نحترم خصوصيتك:\n\n'
+            '1. البيانات التي تحفظها (الاسم، رقم الهاتف، العنوان) تُستخدم فقط لتسهيل تجهيز طلباتك وإرسالها عبر واتساب بموافقتك.\n'
+            '2. لا نشارك بياناتك الشخصية مع أي طرف ثالث.\n'
+            '3. تُستخدم صلاحية الكاميرا والمعرض فقط عند إرفاق صورة إشعار تحويل شام كاش أو عند رفع صور المنتجات من قِبل الإدارة.\n'
+            '4. تُستخدم صلاحية الإشعارات لإعلامك بالعروض والمنتجات الجديدة فور إضافتها.\n\n'
+            'للاستفسار: يمكنك التواصل معنا مباشرة عبر رقم المركز داخل التطبيق.',
+            style: TextStyle(fontSize: 12, height: 1.6),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('موافق')),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = context.watch<StoreProvider>();
@@ -359,6 +386,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     )),
             ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        // Privacy Policy Card
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: borderColor),
+          ),
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: const Color(0xFF22C55E).withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.privacy_tip_outlined, color: Color(0xFF22C55E)),
+            ),
+            title: const Text('سياسة الخصوصية', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+            subtitle: const Text('شروط الاستخدام وحماية بياناتك', style: TextStyle(fontSize: 11, color: Colors.grey)),
+            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15, color: Colors.grey),
+            onTap: _showPrivacyPolicyDialog,
           ),
         ),
       ],
