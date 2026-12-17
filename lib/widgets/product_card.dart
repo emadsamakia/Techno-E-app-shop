@@ -8,8 +8,13 @@ import '../providers/store_provider.dart';
 
 class ProductCard extends StatefulWidget {
   final ProductModel product;
+  final bool showCountdown;
 
-  const ProductCard({super.key, required this.product});
+  const ProductCard({
+    super.key,
+    required this.product,
+    this.showCountdown = false,
+  });
 
   @override
   State<ProductCard> createState() => _ProductCardState();
