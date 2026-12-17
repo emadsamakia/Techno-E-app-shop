@@ -31,11 +31,7 @@ class _MainShellState extends State<MainShell> {
     _logoTapTimer?.cancel();
     if (_logoTapCount >= 5) {
       _logoTapCount = 0;
-      if (store.isAdminLoggedIn) {
-        setState(() => _showAdminView = true);
-      } else {
-        _showPinDialog(store);
-      }
+      setState(() => _showAdminView = true);
       return;
     }
     _logoTapTimer = Timer(const Duration(milliseconds: 650), () {
@@ -48,77 +44,6 @@ class _MainShellState extends State<MainShell> {
       }
       _logoTapCount = 0;
     });
-  }
-
-  void _showPinDialog(StoreProvider store) {
-    final pinCtrl = TextEditingController();
-    bool hasError = false;
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: const Column(
-            children: [
-              Icon(Icons.shield_outlined, color: Color(0xFF22C55E), size: 36),
-              SizedBox(height: 8),
-              Text('دخول الإدارة السري', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-              SizedBox(height: 4),
-              Text('أدخل الرمز السري الخاص بالمالك', style: TextStyle(fontSize: 11, color: Colors.grey)),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: pinCtrl,
-                obscureText: true,
-                textAlign: TextAlign.center,
-                keyboardType: TextInputType.number,
-                maxLength: 8,
-                style: const TextStyle(fontSize: 20, letterSpacing: 6, color: Color(0xFF22C55E)),
-                decoration: InputDecoration(
-                  hintText: '••••',
-                  counterText: '',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                onSubmitted: (_) {
-                  if (store.loginAdmin(pinCtrl.text)) {
-                    Navigator.pop(ctx);
-                    setState(() => _showAdminView = true);
-                  } else {
-                    setDialogState(() => hasError = true);
-                  }
-                },
-              ),
-              if (hasError)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text('الرمز غير صحيح', style: TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.bold)),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-            ElevatedButton(
-              onPressed: () {
-                if (store.loginAdmin(pinCtrl.text)) {
-                  Navigator.pop(ctx);
-                  setState(() => _showAdminView = true);
-                } else {
-                  setDialogState(() => hasError = true);
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF22C55E),
-                foregroundColor: const Color(0xFF0F172A),
-              ),
-              child: const Text('دخول', style: TextStyle(fontWeight: FontWeight.w900)),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Future<void> _callShop(String phone) async {
@@ -142,7 +67,7 @@ class _MainShellState extends State<MainShell> {
     final surfaceColor = isDark ? const Color(0xFF111827) : Colors.white;
 
     Widget body;
-    if (_showAdminView && store.isAdminLoggedIn) {
+    if (_showAdminView) {
       body = AdminScreen(onLogout: () {
         store.logoutAdmin();
         setState(() => _showAdminView = false);
@@ -321,7 +246,7 @@ class _MainShellState extends State<MainShell> {
                     ),
                   ),
 
-                  if (_showAdminView && store.isAdminLoggedIn) ...[
+                  if (_showAdminView) ...[
                     const SizedBox(width: 6),
                     InkWell(
                       onTap: () => setState(() => _showAdminView = false),
