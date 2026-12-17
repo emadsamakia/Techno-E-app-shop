@@ -41,14 +41,19 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Check Dart Errors Fast
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
       - name: Generate Launcher Icons
         run: dart run flutter_launcher_icons
 
       - name: Build Release APK
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release || (sleep 5 && flutter build apk --release)
 
       - name: Build Release App Bundle (Google Play)
-        run: flutter build appbundle --release
+        run: |
+          flutter build appbundle --release || (sleep 5 && flutter build appbundle --release)
 
       - name: Upload APK & AAB Artifacts
         uses: actions/upload-artifact@v4
