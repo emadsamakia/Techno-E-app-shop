@@ -1,0 +1,39 @@
+name: techno_e_servis
+description: Techno E Servis - المركز التخصصي للطاقة البديلة وصيانة الإنفرترات و PS4
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.2.1
+  shared_preferences: ^2.3.2
+  provider: ^6.1.2
+  google_fonts: ^6.2.1
+  font_awesome_flutter: ^10.7.0
+  intl: ^0.19.0
+  image_picker: ^1.1.2
+  url_launcher: ^6.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon-512.png"
+  adaptive_icon_background: "#0a0e17"
+  adaptive_icon_foreground: "assets/icon-512.png"
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
