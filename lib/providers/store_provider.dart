@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/store_models.dart';
+import '../services/notification_service.dart';
 
 class StoreProvider extends ChangeNotifier {
   static const String defaultFirebaseUrl = 'https://techno-e-default-rtdb.firebaseio.com';
@@ -53,6 +54,10 @@ class StoreProvider extends ChangeNotifier {
   bool isAdminLoggedIn = false;
   bool isSyncing = false;
   String syncStatusText = 'دمشق - المزة • الأسعار بالليرة السورية';
+
+  // لتتبع المنتجات والعروض التي تم إرسال إشعار بها مسبقاً
+  List<String> _knownProductIds = [];
+  List<String> _knownOfferIds = [];
 
   Timer? _offerTimer;
 
@@ -123,6 +128,38 @@ class StoreProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _checkAndNotifyNewItems(List<ProductModel> fetchedProducts) {
+    // في أول تشغيل للمستخدم نحفظ القائمة الحالية بدون إزعاجه بإشعارات قديمة
+    if (_knownProductIds.isEmpty) {
+      _knownProductIds = fetchedProducts.map((e) => e.id).toList();
+      _knownOfferIds = fetchedProducts
+          .where((e) => e.isOfferActive)
+          .map((e) => e.id)
+          .toList();
+      return;
+    }
+
+    for (final p in fetchedProducts) {
+      if (!_knownProductIds.contains(p.id)) {
+        _knownProductIds.add(p.id);
+        NotificationService.show(
+          title: 'منتج جديد في Techno E',
+          body: '${p.name} — بسعر ${formatSYP(p.priceSYP)}',
+        );
+      } else if (p.isOfferActive && !_knownOfferIds.contains(p.id)) {
+        _knownOfferIds.add(p.id);
+        NotificationService.show(
+          title: 'عرض خاص جديد! 🔥',
+          body: '${p.name} — الآن بسعر ${formatSYP(p.priceSYP)}',
+        );
+      }
+    }
+    _knownOfferIds = fetchedProducts
+        .where((e) => e.isOfferActive)
+        .map((e) => e.id)
+        .toList();
+  }
+
   Future<void> pullFromCloud() async {
     final cleanUrl = firebaseDbUrl.trim().replaceAll(RegExp(r'/+$'), '');
     if (cleanUrl.isEmpty) return;
@@ -137,10 +174,12 @@ class StoreProvider extends ChangeNotifier {
             categories = List<String>.from(data['categories']);
           }
           if (data['products'] is List) {
-            products = (data['products'] as List)
+            final fetchedProducts = (data['products'] as List)
                 .whereType>()
                 .map((e) => ProductModel.fromJson(e))
                 .toList();
+            _checkAndNotifyNewItems(fetchedProducts);
+            products = fetchedProducts;
             expireOffersIfNeeded(syncToCloud: false);
           }
           if (data['deliveryZones'] is List) {
@@ -199,6 +238,8 @@ class StoreProvider extends ChangeNotifier {
   }
 
   Future<void> saveAndSync() async {
+    _knownProductIds = products.map((e) => e.id).toList();
+    _knownOfferIds = products.where((e) => e.isOfferActive).map((e) => e.id).toList();
     await _saveLocal();
     await pushToCloud();
     notifyListeners();
@@ -324,6 +365,8 @@ class StoreProvider extends ChangeNotifier {
     await prefs.setString('user_address', userAddress);
     await prefs.setBool('dark_theme', isDarkTheme);
     await prefs.setBool('sound_enabled', soundEnabled);
+    await prefs.setStringList('known_prod_ids', _knownProductIds);
+    await prefs.setStringList('known_offer_ids', _knownOfferIds);
   }
 
   Future<void> _loadFromLocal() async {
@@ -362,5 +405,7 @@ class StoreProvider extends ChangeNotifier {
     userAddress = prefs.getString('user_address') ?? '';
     isDarkTheme = prefs.getBool('dark_theme') ?? true;
     soundEnabled = prefs.getBool('sound_enabled') ?? true;
+    _knownProductIds = prefs.getStringList('known_prod_ids') ?? [];
+    _knownOfferIds = prefs.getStringList('known_offer_ids') ?? [];
   }
 }
