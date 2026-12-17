@@ -10,7 +10,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onOpenSearch;
   final VoidCallback? onOpenCart;
   final bool showPs4;
-  final VoidCallback? onTogglePs4;
+  final dynamic onTogglePs4;
 
   const HomeScreen({
     super.key,
