@@ -3,21 +3,20 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../models/store_models.dart';
 import '../providers/store_provider.dart';
 import '../widgets/product_card.dart';
 
 class HomeScreen extends StatefulWidget {
-  final VoidCallback? onOpenSearch;
-  final VoidCallback? onOpenCart;
+  final VoidCallback onOpenSearch;
+  final VoidCallback onOpenCart;
   final bool showPs4;
-  final dynamic onTogglePs4;
 
   const HomeScreen({
     super.key,
-    this.onOpenSearch,
-    this.onOpenCart,
+    required this.onOpenSearch,
+    required this.onOpenCart,
     this.showPs4 = false,
-    this.onTogglePs4,
   });
 
   @override
@@ -200,13 +199,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 8),
             SizedBox(
-              height: 315,
+              height: 250,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: activeOffers.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 10),
                 itemBuilder: (ctx, i) => SizedBox(
-                  width: 185,
+                  width: 175,
                   child: ProductCard(product: activeOffers[i]),
                 ),
               ),
@@ -236,7 +235,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 12),
 
-          // Products Grid (fixed height so Add to Cart button is ALWAYS visible)
+          // Products Grid
           if (filtered.isEmpty)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
@@ -262,7 +261,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisCount: 2,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                mainAxisExtent: 340,
+                childAspectRatio: 0.68,
               ),
               itemBuilder: (ctx, idx) => ProductCard(product: filtered[idx]),
             ),
