@@ -3,20 +3,21 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../models/store_models.dart';
 import '../providers/store_provider.dart';
 import '../widgets/product_card.dart';
 
 class HomeScreen extends StatefulWidget {
-  final VoidCallback onOpenSearch;
-  final VoidCallback onOpenCart;
+  final VoidCallback? onOpenSearch;
+  final VoidCallback? onOpenCart;
   final bool showPs4;
+  final dynamic onTogglePs4;
 
   const HomeScreen({
     super.key,
-    required this.onOpenSearch,
-    required this.onOpenCart,
+    this.onOpenSearch,
+    this.onOpenCart,
     this.showPs4 = false,
+    this.onTogglePs4,
   });
 
   @override
@@ -58,6 +59,36 @@ class _HomeScreenState extends State<HomeScreen> {
     final borderColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
     final subCardColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
     final accentGreen = isDark ? const Color(0xFF22C55E) : const Color(0xFF16A34A);
+
+    // إذا تم الضغط على زر PS4 في الشريط العلوي، اعرض قسم PS4 مباشرة
+    if (widget.showPs4) {
+      return RefreshIndicator(
+        onRefresh: store.pullFromCloud,
+        color: Colors.blueAccent,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () {
+                  if (widget.onTogglePs4 != null) {
+                    widget.onTogglePs4(false);
+                  }
+                },
+                icon: const Icon(Icons.arrow_forward_rounded, size: 18, color: Colors.blueAccent),
+                label: const Text(
+                  'العودة إلى المتجر الرئيسي',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Colors.blueAccent),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            _buildPs4Section(store, borderColor, subCardColor),
+          ],
+        ),
+      );
+    }
 
     final filtered = store.products.where((p) {
       if (_activeCat == 'all') return true;
@@ -199,13 +230,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 8),
             SizedBox(
-              height: 250,
+              height: 315,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: activeOffers.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 10),
                 itemBuilder: (ctx, i) => SizedBox(
-                  width: 175,
+                  width: 185,
                   child: ProductCard(product: activeOffers[i]),
                 ),
               ),
@@ -235,7 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 12),
 
-          // Products Grid
+          // Products Grid (fixed height so Add to Cart button is ALWAYS visible)
           if (filtered.isEmpty)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
@@ -261,7 +292,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisCount: 2,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                childAspectRatio: 0.68,
+                mainAxisExtent: 340,
               ),
               itemBuilder: (ctx, idx) => ProductCard(product: filtered[idx]),
             ),
