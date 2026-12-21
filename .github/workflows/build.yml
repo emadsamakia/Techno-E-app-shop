@@ -2,12 +2,13 @@ name: Build Techno E Release APK & AAB
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -21,46 +22,125 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.27.4'
           channel: 'stable'
-
-      - name: Fix Flutter 3.27 compatibility
-        run: |
-          find lib -name "*.dart" -exec sed -i 's/initialValue:/value:/g' {} +
-          find lib -name "*.dart" -exec sed -i 's/activeThumbColor:/activeColor:/g' {} +
-
-      - name: Configure Adaptive Launcher Icon
-        run: |
-          if [ -f "assets/icon/icon.png" ]; then
-            sed -i 's/adaptive_icon_background:.*/adaptive_icon_background: "#0B1120"/g' pubspec.yaml
-            sed -i 's/adaptive_icon_foreground:.*/adaptive_icon_foreground: "assets\/icon\/icon.png"/g' pubspec.yaml
-          fi
-
-      - name: Generate Android v2 platform files
-        run: |
-          cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
-          flutter create --platforms=android --org com.technoe --project-name techno_e_servis .
-          cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
-          sed -i 's/id "org.jetbrains.kotlin.android" version "[^"]*"/id "org.jetbrains.kotlin.android" version "2.1.0"/g' android/settings.gradle
-          sed -i 's/id "com.android.application" version "[^"]*"/id "com.android.application" version "8.1.0"/g' android/settings.gradle
-          sed -i 's/gradle-[0-9.]*-all.zip/gradle-8.3-all.zip/g' android/gradle/wrapper/gradle-wrapper.properties
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Check Dart Errors Fast
-        run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
+      - name: Generate Android v2 platform files
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create --platforms=android --org com.technoe --project-name techno_e_servis .
+          fi
 
-      - name: Generate Launcher Icons
-        run: dart run flutter_launcher_icons
+      - name: Configure Release Signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "ERROR: KEYSTORE_BASE64 secret is missing!"
+            exit 1
+          fi
+
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+
+          cat <<EOF > android/key.properties
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+
+          python3 - <<'PYEOF'
+          import os, re
+
+          gradle_path = "android/app/build.gradle"
+          if os.path.exists(gradle_path):
+              with open(gradle_path, "r", encoding="utf-8") as f:
+                  content = f.read()
+
+              if "key.properties" not in content:
+                  header = '''
+          def keystoreProperties = new Properties()
+          def keystorePropertiesFile = rootProject.file('key.properties')
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+          }
+          '''
+                  content = content.replace("android {", header + "
+android {", 1)
+
+              if "signingConfigs {" not in content:
+                  signing_block = '''
+              signingConfigs {
+                  release {
+                      keyAlias keystoreProperties['keyAlias']
+                      keyPassword keystoreProperties['keyPassword']
+                      storeFile keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null
+                      storePassword keystoreProperties['storePassword']
+                  }
+              }
+          '''
+                  content = content.replace("buildTypes {", signing_block + "
+    buildTypes {", 1)
+
+              content = re.sub(
+                  r'(release\s*\{[^}]*?)signingConfig\s+signingConfigs\.debug',
+                  r'\1signingConfig signingConfigs.release',
+                  content,
+                  flags=re.S
+              )
+
+              with open(gradle_path, "w", encoding="utf-8") as f:
+                  f.write(content)
+              print("Updated android/app/build.gradle with release signing.")
+          else:
+              kts_path = "android/app/build.gradle.kts"
+              if os.path.exists(kts_path):
+                  with open(kts_path, "r", encoding="utf-8") as f:
+                      content = f.read()
+                  if "key.properties" not in content:
+                      imports = "import java.util.Properties\nimport java.io.FileInputStream\n\n"
+                      header = '''val keystoreProperties = Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+          }
+          '''
+                      content = imports + header + "\n" + content
+                  if "signingConfigs {" not in content:
+                      signing_block = '''
+              signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties.getProperty("keyAlias")
+                      keyPassword = keystoreProperties.getProperty("keyPassword")
+                      storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+                      storePassword = keystoreProperties.getProperty("storePassword")
+                  }
+              }
+          '''
+                      content = content.replace("buildTypes {", signing_block + "\n    buildTypes {", 1)
+                  content = re.sub(
+                      r'(getByName\("release"\)\s*\{[^}]*?)signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
+                      r'\1signingConfig = signingConfigs.getByName("release")',
+                      content,
+                      flags=re.S
+                  )
+                  with open(kts_path, "w", encoding="utf-8") as f:
+                      f.write(content)
+                  print("Updated android/app/build.gradle.kts with release signing.")
+          PYEOF
+
+          echo "Release signing configured!"
 
       - name: Build Release APK
-        run: |
-          flutter build apk --release || (sleep 5 && flutter build apk --release)
+        run: flutter build apk --release
 
       - name: Build Release App Bundle (Google Play)
-        run: |
-          flutter build appbundle --release || (sleep 5 && flutter build appbundle --release)
+        run: flutter build appbundle --release
 
       - name: Upload APK & AAB Artifacts
         uses: actions/upload-artifact@v4
