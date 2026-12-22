@@ -29,9 +29,8 @@ jobs:
 
       - name: Generate Android v2 platform files
         run: |
-          if [ ! -d "android" ]; then
-            flutter create --platforms=android --org com.technoe --project-name techno_e_servis .
-          fi
+          rm -rf android
+          flutter create --platforms=android --org com.technoe --project-name techno_e_servis .
 
       - name: Configure Release Signing
         env:
@@ -47,34 +46,43 @@ jobs:
 
           echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
 
-          cat <<EOF > android/key.properties
-          storePassword=$KEYSTORE_PASSWORD
-          keyPassword=$KEY_PASSWORD
-          keyAlias=$KEY_ALIAS
-          storeFile=upload-keystore.jks
-          EOF
+          printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n" "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
 
-          python3 - <<'PYEOF'
-          import os, re
+          cat << 'GRADLE_EOF' > android/app/build.gradle
+          plugins {
+              id "com.android.application"
+              id "kotlin-android"
+              id "dev.flutter.flutter-gradle-plugin"
+          }
 
-          gradle_path = "android/app/build.gradle"
-          if os.path.exists(gradle_path):
-              with open(gradle_path, "r", encoding="utf-8") as f:
-                  content = f.read()
-
-              if "key.properties" not in content:
-                  header = '''
           def keystoreProperties = new Properties()
           def keystorePropertiesFile = rootProject.file('key.properties')
           if (keystorePropertiesFile.exists()) {
               keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
           }
-          '''
-                  content = content.replace("android {", header + "
-android {", 1)
 
-              if "signingConfigs {" not in content:
-                  signing_block = '''
+          android {
+              namespace = "com.technoe.techno_e_servis"
+              compileSdk = flutter.compileSdkVersion
+              ndkVersion = flutter.ndkVersion
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_1_8
+                  targetCompatibility = JavaVersion.VERSION_1_8
+              }
+
+              kotlinOptions {
+                  jvmTarget = JavaVersion.VERSION_1_8
+              }
+
+              defaultConfig {
+                  applicationId = "com.technoe.techno_e_servis"
+                  minSdk = flutter.minSdkVersion
+                  targetSdk = flutter.targetSdkVersion
+                  versionCode = flutter.versionCode
+                  versionName = flutter.versionName
+              }
+
               signingConfigs {
                   release {
                       keyAlias keystoreProperties['keyAlias']
@@ -83,58 +91,23 @@ android {", 1)
                       storePassword keystoreProperties['storePassword']
                   }
               }
-          '''
-                  content = content.replace("buildTypes {", signing_block + "
-    buildTypes {", 1)
 
-              content = re.sub(
-                  r'(release\s*\{[^}]*?)signingConfig\s+signingConfigs\.debug',
-                  r'\1signingConfig signingConfigs.release',
-                  content,
-                  flags=re.S
-              )
-
-              with open(gradle_path, "w", encoding="utf-8") as f:
-                  f.write(content)
-              print("Updated android/app/build.gradle with release signing.")
-          else:
-              kts_path = "android/app/build.gradle.kts"
-              if os.path.exists(kts_path):
-                  with open(kts_path, "r", encoding="utf-8") as f:
-                      content = f.read()
-                  if "key.properties" not in content:
-                      imports = "import java.util.Properties\nimport java.io.FileInputStream\n\n"
-                      header = '''val keystoreProperties = Properties()
-          val keystorePropertiesFile = rootProject.file("key.properties")
-          if (keystorePropertiesFile.exists()) {
-              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-          }
-          '''
-                      content = imports + header + "\n" + content
-                  if "signingConfigs {" not in content:
-                      signing_block = '''
-              signingConfigs {
-                  create("release") {
-                      keyAlias = keystoreProperties.getProperty("keyAlias")
-                      keyPassword = keystoreProperties.getProperty("keyPassword")
-                      storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
-                      storePassword = keystoreProperties.getProperty("storePassword")
+              buildTypes {
+                  release {
+                      signingConfig = signingConfigs.release
+                      minifyEnabled false
+                      shrinkResources false
                   }
               }
-          '''
-                      content = content.replace("buildTypes {", signing_block + "\n    buildTypes {", 1)
-                  content = re.sub(
-                      r'(getByName\("release"\)\s*\{[^}]*?)signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
-                      r'\1signingConfig = signingConfigs.getByName("release")',
-                      content,
-                      flags=re.S
-                  )
-                  with open(kts_path, "w", encoding="utf-8") as f:
-                      f.write(content)
-                  print("Updated android/app/build.gradle.kts with release signing.")
-          PYEOF
+          }
 
-          echo "Release signing configured!"
+          flutter {
+              source = "../.."
+          }
+          GRADLE_EOF
+
+          rm -f android/app/build.gradle.kts
+          echo "Release signing configured successfully!"
 
       - name: Build Release APK
         run: flutter build apk --release
