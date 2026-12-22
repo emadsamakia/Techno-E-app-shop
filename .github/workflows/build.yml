@@ -32,6 +32,14 @@ jobs:
           if [ ! -d "android" ]; then
             flutter create --platforms=android --org com.technoe --project-name techno_e_servis .
           fi
+          mkdir -p android/app/src/main/kotlin/com/technoe/techno_e_servis
+          cat << 'EOF' > android/app/src/main/kotlin/com/technoe/techno_e_servis/MainActivity.kt
+          package com.technoe.techno_e_servis
+
+          import io.flutter.embedding.android.FlutterActivity
+
+          class MainActivity: FlutterActivity()
+          EOF
 
       - name: Configure Release Signing
         env:
