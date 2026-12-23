@@ -27,7 +27,7 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Generate Android v2 platform files
+     - name: Generate Android v2 platform files
      run: |
        rm -rf android
        flutter create --platforms=android --org com.techno --project-name techno_e_servis .
