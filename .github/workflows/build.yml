@@ -27,13 +27,13 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-     - name: Generate Android v2 platform files
-     run: |
-       rm -rf android
-       flutter create --platforms=android --org com.techno --project-name techno_e_servis .
-       sed -i 's/android:label="techno_e_servis"/android:label="Techno E Servis"/g' android/app/src/main/AndroidManifest.xml
-       sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET" \/>\n    <application/g' android/app/src/main/AndroidManifest.xml
-       dart run flutter_launcher_icons
+      - name: Generate Android v2 platform files
+        run: |
+          rm -rf android
+          flutter create --platforms=android --org com.techno --project-name techno_e_servis .
+          sed -i 's/android:label="techno_e_servis"/android:label="Techno E Servis"/g' android/app/src/main/AndroidManifest.xml
+          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET" \/>\n    <application/g' android/app/src/main/AndroidManifest.xml
+          dart run flutter_launcher_icons
 
       - name: Configure Release Signing
         env:
@@ -103,10 +103,11 @@ jobs:
                       shrinkResources false
                   }
               }
-          lint {
-               checkReleaseBuilds false
-               abortOnError false
-           }
+
+              lint {
+                  checkReleaseBuilds false
+                  abortOnError false
+              }
           }
 
           flutter {
