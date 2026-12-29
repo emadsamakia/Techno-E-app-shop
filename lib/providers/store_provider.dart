@@ -70,10 +70,8 @@ class StoreProvider extends ChangeNotifier {
     expireOffersIfNeeded(syncToCloud: false);
     notifyListeners();
     await pullFromCloud();
-    _offerTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+    _offerTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (expireOffersIfNeeded(syncToCloud: true)) {
-        notifyListeners();
-      } else if (products.any((p) => p.isOfferActive && p.offerEndsAt != null)) {
         notifyListeners();
       }
     });
