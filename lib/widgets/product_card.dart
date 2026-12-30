@@ -23,6 +23,8 @@ class ProductCard extends StatefulWidget {
 class _ProductCardState extends State<ProductCard> with SingleTickerProviderStateMixin {
   bool _justAdded = false;
   Timer? _resetTimer;
+  Timer? _countdownTimer;
+  String _countdownText = '';
   late final AnimationController _animCtrl;
   late final Animation<double> _scaleAnim;
 
@@ -38,11 +40,54 @@ class _ProductCardState extends State<ProductCard> with SingleTickerProviderStat
       TweenSequenceItem(tween: Tween(begin: 0.92, end: 1.06), weight: 40),
       TweenSequenceItem(tween: Tween(begin: 1.06, end: 1.0), weight: 20),
     ]).animate(CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut));
+
+    _startCountdownIfNeeded();
+  }
+
+  @override
+  void didUpdateWidget(covariant ProductCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.product.offerEndsAt != widget.product.offerEndsAt ||
+        oldWidget.product.isOffer != widget.product.isOffer) {
+      _startCountdownIfNeeded();
+    }
+  }
+
+  void _startCountdownIfNeeded() {
+    _countdownTimer?.cancel();
+    final p = widget.product;
+    if (p.isOfferActive && p.offerEndsAt != null) {
+      _updateCountdown();
+      _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) _updateCountdown();
+      });
+    } else {
+      if (mounted) setState(() => _countdownText = '');
+    }
+  }
+
+  void _updateCountdown() {
+    final endsAt = widget.product.offerEndsAt;
+    if (endsAt == null) return;
+    final remainingMs = endsAt - DateTime.now().millisecondsSinceEpoch;
+    if (remainingMs <= 0) {
+      _countdownTimer?.cancel();
+      setState(() => _countdownText = '');
+      return;
+    }
+    final duration = Duration(milliseconds: remainingMs);
+    final days = duration.inDays;
+    final hours = duration.inHours.remainder(24);
+    final seconds = duration.inSeconds.remainder(60);
+    setState(() {
+      _countdownText = 'ساري العرض لمدة $days يوم $hours ساعة $seconds ثانية';
+    });
   }
 
   @override
   void dispose() {
     _resetTimer?.cancel();
+    _countdownTimer?.cancel();
     _animCtrl.dispose();
     super.dispose();
   }
@@ -133,6 +178,31 @@ class _ProductCardState extends State<ProductCard> with SingleTickerProviderStat
                   ],
                 ],
               ),
+              if (_countdownText.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.redAccent.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.redAccent.withValues(alpha: 0.45)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.timer_outlined, size: 15, color: Colors.redAccent),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _countdownText,
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Colors.redAccent),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 10),
               Text(p.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
               const SizedBox(height: 6),
@@ -326,7 +396,36 @@ class _ProductCardState extends State<ProductCard> with SingleTickerProviderStat
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+
+            // Countdown Timer Banner
+            if (_countdownText.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.amber.withValues(alpha: 0.5)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.timer_outlined, size: 12, color: Colors.amber),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        _countdownText,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 8.8, fontWeight: FontWeight.w900, color: Colors.amber, height: 1.2),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 6),
 
             // Name & Price
             Text(
