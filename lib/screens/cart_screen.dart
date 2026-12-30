@@ -17,6 +17,8 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
+  static const String _whatsappOrderNumber = '963992668807';
+
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
@@ -119,11 +121,8 @@ class _CartScreenState extends State<CartScreen> {
       _txIdCtrl.clear();
     });
 
-    final cleanPhone = store.shopPhone.replaceAll(RegExp(r'[^0-9]'), '');
-    final uri = Uri.parse('https://wa.me/$cleanPhone?text=${Uri.encodeComponent(buffer.toString())}');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+    final uri = Uri.parse('https://wa.me/$_whatsappOrderNumber?text=${Uri.encodeComponent(buffer.toString())}');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   @override

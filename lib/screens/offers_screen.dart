@@ -115,10 +115,21 @@ class OffersScreen extends StatelessWidget {
               ),
             )
           else
-            ...activeOffers.map((p) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: ProductCard(product: p, showCountdown: true),
-                )),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: activeOffers.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                mainAxisExtent: 365,
+              ),
+              itemBuilder: (ctx, idx) => ProductCard(
+                product: activeOffers[idx],
+                showCountdown: true,
+              ),
+            ),
         ],
       ),
     );
